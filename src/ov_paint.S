@@ -1197,7 +1197,10 @@ FUNC place_label
         mov dword ptr [rip + .Llab_h], edi
         mov dword ptr [rip + .Llab_ok], 1
 2:      add eax, dword ptr [rip + .Ls12]
-        mov esi, eax                            /* w */
+        cmp byte ptr [rbx + VIS_HANDLES], 0
+        je 4f
+        add eax, dword ptr [rip + .Ls12]
+4:      mov esi, eax                            /* w */
         mov edi, dword ptr [rip + .Ls22]        /* h */
         lea rcx, [rsp + 32]
         mov edx, dword ptr [rbx + VIS_BRIGHT + RC_L]
@@ -3977,8 +3980,16 @@ FUNC draw_label
         xor r8d, r8d
         mov r9d, 185
         call d_fill_alpha
-        mov rcx, rdi
+        RCOPY([rsp+32], [rsi+VIS_LABEL])
+        cmp byte ptr [rsi + VIS_HANDLES], 0
+        je 2f
+        mov rcx, rbx
         lea rdx, [rsi + VIS_LABEL]
+        call selection_grip
+        mov eax, dword ptr [rip + .Ls12]
+        add dword ptr [rsp + 32 + RC_L], eax
+2:      mov rcx, rdi
+        lea rdx, [rsp + 32]
         lea r8, [rsi + VIS_LABEL_TEXT]
         mov r9d, 0xFFFFFF
         call draw_text_in

@@ -436,6 +436,15 @@ FUNC on_lbutton_down
         jmp .Lld_refresh
 .Lld_canvas:
         mov dword ptr [rip + O + OV_TIP], 0
+        mov rcx, rbx
+        call selection_move_hit
+        test eax, eax
+        jz 1f
+        mov ecx, 1
+        call text_end
+        call pick_clear
+        jmp .Lld_move_start
+1:
         cmp byte ptr [rip + O + OV_TE_ON], 0
         je .Lld_grab
         mov rcx, rbx
@@ -496,6 +505,9 @@ FUNC on_lbutton_down
         jmp .Lld_refresh
 .Lld_move:
         SEL_HAS_RBX .Lld_refresh
+.Lld_move_start:
+        mov rcx, qword ptr [rip + O + OV_C_MOVE]
+        API SetCursor
         mov dword ptr [rip + O + OV_DRAG], DR_MOVE
 .Lld_drag0:
         movups xmm0, xmmword ptr [rip + O + OV_SEL]
@@ -654,6 +666,10 @@ FUNC on_dblclick
         cmp eax, dword ptr [rip + O + OV_TOOL]
         je .Ldc_ret
 1:      test eax, eax
+        jnz .Ldc_down
+        mov rcx, rbx
+        call selection_move_hit
+        test eax, eax
         jnz .Ldc_down
         mov rcx, rbx
         call grab_target
@@ -1230,7 +1246,15 @@ FUNC on_key
         cmp dword ptr [rip + O + OV_PHASE], PH_EDIT
         jne .Lky_leave
         mov eax, dword ptr [rip + O + OV_DRAG]
-        cmp eax, DR_DRAW
+        cmp eax, DR_MOVE
+        jne 1f
+        movups xmm0, xmmword ptr [rip + O + OV_SEL0]
+        movups xmmword ptr [rip + O + OV_SEL], xmm0
+        mov dword ptr [rip + O + OV_DRAG], DR_NONE
+        call release_capture
+        call sel_changed
+        jmp .Lky_refresh
+1:      cmp eax, DR_DRAW
         je .Lky_abort
         cmp eax, DR_AMOVE
         je .Lky_abort

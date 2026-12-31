@@ -195,6 +195,29 @@ int preview_menu(HWND owner, POINT client, const WCHAR **labels, const int *ids,
     return choice;
 }
 
+/* The dimensions double as a drag handle even with a drawing tool active. */
+extern uint8_t O[];
+extern int hit_edges(POINT p);
+int selection_move_hit(POINT p)
+{
+    RECT label,sel;
+    memcpy(&label,O+OV_VIS+VIS_LABEL,sizeof label);
+    memcpy(&sel,O+OV_SEL,sizeof sel);
+    if (PtInRect(&label,p)) return 1;
+    /* Leave the resize halo around edges and handles intact. */
+    if (!PtInRect(&sel,p)) return !hit_edges(p);
+    return !O[OV_TE_ON] && GetKeyState(VK_SPACE)<0;
+}
+
+void selection_grip(const Surf *s,const RECT *r)
+{
+    float u=(r->bottom-r->top)/22.f;
+    for (int y=-1;y<=1;y++)
+        for (int x=0;x<2;x++)
+            d_disc(s,r->left+(6+4*x)*u,(r->top+r->bottom)*.5f+4*y*u,
+                   1.15f*u,0xffffff,225);
+}
+
 void more_icon(const Surf *s, const RECT *r, uint32_t color)
 {
     float x = (r->left + r->right)*.5f, y = (r->top + r->bottom)*.5f;

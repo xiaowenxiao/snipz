@@ -1698,6 +1698,10 @@ FUNC cursor_for
         call tb_hit                     /* rcx = p */
         test eax, eax
         jnz .Lcf_arrow
+        mov rcx, rbx
+        call selection_move_hit
+        test eax, eax
+        jnz .Lcf_move
         cmp byte ptr OV(OV_TE_ON), 0
         je 1f
         mov rcx, rbx

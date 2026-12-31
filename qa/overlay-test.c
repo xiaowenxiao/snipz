@@ -934,6 +934,63 @@ static int scale_tests(void)
     return 0;
 }
 
+static int selection_move_tests(void)
+{
+    extern void on_lbutton_down(POINT),on_lbutton_up(POINT),on_mouse_move(POINT);
+    extern HCURSOR cursor_for(POINT);
+    extern void place_label(void *);
+    RECT start={100,120,400,320},moved={150,150,450,350},edge={W-300,H-200,W,H};
+    memcpy(O+OV_SEL,&start,sizeof start);
+    memcpy(O+OV_VIS+VIS_BRIGHT,&start,sizeof start);
+    O[OV_VIS+VIS_HANDLES]=1;
+    put_int(OV_TOOL,T_ARROW);
+    place_label(O+OV_VIS);
+    POINT grip={get_int(OV_VIS+VIS_LABEL)+6,get_int(OV_VIS+VIS_LABEL+4)+8};
+    if (cursor_for(grip)!=*(HCURSOR *)(O+OV_C_MOVE)) return 330;
+    on_lbutton_down(grip);
+    if (get_int(OV_DRAG)!=DR_MOVE) return 331;
+    POINT dst={grip.x+50,grip.y+30};
+    on_mouse_move(dst);
+    on_lbutton_up(dst);
+    if (memcmp(O+OV_SEL,&moved,sizeof moved) || get_int(OV_TOOL)!=T_ARROW || get_int(OV_DRAG)) return 332;
+    BYTE keys[256];
+    GetKeyboardState(keys);
+    BYTE space=keys[VK_SPACE];
+    keys[VK_SPACE]=0x80;
+    SetKeyboardState(keys);
+    on_lbutton_down((POINT){200,200});
+    keys[VK_SPACE]=space;
+    SetKeyboardState(keys);
+    if (get_int(OV_DRAG)!=DR_MOVE) return 333;
+    on_mouse_move((POINT){W-1,H-1});
+    if (memcmp(O+OV_SEL,&edge,sizeof edge)) return 334;
+    on_key(VK_ESCAPE,0);
+    if (memcmp(O+OV_SEL,&moved,sizeof moved) || get_int(OV_DRAG)) return 335;
+    on_lbutton_down((POINT){450,250});
+    if (get_int(OV_DRAG)!=DR_RESIZE) return 336;
+    on_lbutton_up((POINT){450,250});
+    POINT outside[]={{60,245},{600,245},{300,65},{300,490}};
+    for (int i=0;i<COUNTOF(outside);i++) {
+        POINT p=outside[i],q={p.x-25,p.y+12};
+        if (cursor_for(p)!=*(HCURSOR *)(O+OV_C_MOVE)) return 337;
+        on_lbutton_down(p);
+        if (get_int(OV_DRAG)!=DR_MOVE) return 338;
+        on_mouse_move(q);
+        on_lbutton_up(q);
+        RECT shifted={125,162,425,362};
+        if (memcmp(O+OV_SEL,&shifted,sizeof shifted) || get_int(OV_TOOL)!=T_ARROW) return 339;
+        memcpy(O+OV_SEL,&moved,sizeof moved);
+    }
+    on_lbutton_down((POINT){452,250});
+    if (get_int(OV_DRAG)!=DR_RESIZE) return 340;
+    on_lbutton_up((POINT){452,250});
+    RECT full={0,0,W,H};
+    memcpy(O+OV_SEL,&full,sizeof full);
+    memset(O+OV_VIS,0,VIS_BYTES);
+    put_int(OV_TOOL,T_NONE);
+    return 0;
+}
+
 static int spotlight_tests(void)
 {
     extern int prop_size_idx(void), prop_color_idx(void);
@@ -1033,6 +1090,7 @@ int WINAPI __wrap_wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
     put_int(OV_SHOT + SHOT_NTILE, 1);
     size_t tile = OV_SHOT + SHOT_TILE;
     memcpy(O + tile + TILE_RC, &canvas, sizeof(canvas));
+    memcpy(O + tile + TILE_SCALE, &scale, sizeof(scale));
     uint32_t *data = pixels;
     memcpy(O + tile + TILE_BITS, &data, sizeof(data));
     put_int(tile + TILE_PITCH, W * sizeof(*pixels));
@@ -1046,6 +1104,8 @@ int WINAPI __wrap_wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
     if (pointer_result) return pointer_result;
     int scale_result = scale_tests();
     if (scale_result) return scale_result;
+    int move_result = selection_move_tests();
+    if (move_result) return move_result;
     int spot_result = spotlight_tests();
     if (spot_result) return spot_result;
     RECT boxes[] = {{5, 8, 40, 41}, {48, 8, 83, 41}, {91, 8, 126, 41}};
