@@ -433,7 +433,11 @@ FUNC on_lbutton_down
         mov dword ptr [rip + O + OV_TIP], 0
         cmp byte ptr [rip + O + OV_TE_ON], 0
         je .Lld_grab
-        mov ecx, 1                      /* typing: the click ends the text */
+        mov rcx, rbx
+        call text_click
+        test eax, eax
+        jnz .Lld_refresh
+        mov ecx, 1                      /* only outside clicks finish typing */
         call text_end
         cmp dword ptr [rip + O + OV_TOOL], T_TEXT
         jne .Lld_refresh
@@ -648,6 +652,8 @@ FUNC on_dblclick
         jne .Ldc_copy
         mov ecx, eax
         call text_edit
+        mov rcx, rbx
+        call text_click
         add rsp, 32
         pop rbx
         jmp refresh
@@ -874,6 +880,7 @@ FUNC on_wheel
         mov dword ptr [rip + O + OV_SIZE_IDX], edx
         mov ecx, T_TEXT
         call tool_px
+        mov dword ptr [rip + O + OV_DEFAULT_TEXT_PX], 0
         mov dword ptr [rip + O + OV_TE_PX], eax
         API DestroyCaret
         call text_caret_create
@@ -1124,7 +1131,13 @@ FUNC on_key
         mov ecx, 1
         call text_end
         jmp .Lky_refresh
-1:      test edi, edi
+1:      cmp ebx, W_VK_BACK              /* handled once by WM_CHAR */
+        je .Lky_ret
+        mov ecx, ebx
+        call text_navigation
+        test eax, eax
+        jnz .Lky_refresh
+        test edi, edi
         jz .Lky_ret
         cmp ebx, K_V
         jne .Lky_ret
@@ -1375,7 +1388,8 @@ FUNC on_char
         call text_insert
         jmp .Lch_refresh
 .Lch_back:
-        call text_backspace
+        mov ecx, W_VK_BACK
+        call text_navigation
         jmp .Lch_refresh
 .Lch_end:
         mov ecx, 1

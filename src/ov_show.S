@@ -2368,7 +2368,11 @@ FUNC on_button
         mov eax, T_SPOT
         jmp .Lob_geometry_apply
 1:
-        cmp ebx, B_SPOT_OPTIONS
+        cmp ebx, B_FONT
+        jne 8f
+        call choose_text_font
+        jmp .Lob_refresh
+8:      cmp ebx, B_SPOT_OPTIONS
         je .Lob_spot_options
         lea ecx, [rbx - B_PRIVACY_FIRST]
         cmp ecx, 2
@@ -2392,6 +2396,7 @@ FUNC on_button
         mov ecx, T_TEXT
         mov edx, eax
         call tool_px
+        mov dword ptr OV(OV_DEFAULT_TEXT_PX), 0
         mov dword ptr OV(OV_TE_PX), eax
         API DestroyCaret
         call text_caret_create
@@ -2422,6 +2427,10 @@ FUNC on_button
         call prop_tool
         cmp eax, T_SPOT
         je .Lob_spot_size
+        cmp eax, T_TEXT
+        jne 8f
+        mov dword ptr OV(OV_DEFAULT_TEXT_PX), 0
+8:
         cmp eax, T_ARROW
         lea eax, [rbx - B_SIZE]
         jne .Lob_shared_size

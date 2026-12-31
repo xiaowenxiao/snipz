@@ -408,11 +408,11 @@ static int preview_tests(void)
     memcpy(O + OV_SHOT + SHOT_TILE + TILE_RC, &canvas, sizeof canvas);
     memcpy(O + OV_SEL, &sel, sizeof sel);
     update_scale();
-    for (int k = 0; k < 7; k++) {
-        int id = k < 3 ? B_SHAPE_FIRST + k : B_ARROW_FIRST + k - 3;
+    for (int k = 0; k < 8; k++) {
+        int id = k == 7 ? T_TEXT : k < 3 ? B_SHAPE_FIRST + k : B_ARROW_FIRST + k - 3;
         on_button(id);
-        int tool = k < 2 ? T_RECT+k : k==2 ? T_SPOT : T_ARROW;
-        if (get_int(OV_TOOL) != tool || (k>=3 && prop_arrow_style()!=k-3)) return 80;
+        int tool = k == 7 ? T_TEXT : k < 2 ? T_RECT+k : k==2 ? T_SPOT : T_ARROW;
+        if (get_int(OV_TOOL) != tool || (k>=3 && k<7 && prop_arrow_style()!=k-3)) return 80;
         memset(vis, 0, VIS_BYTES);
         place_toolbar(vis);
         if (tool == T_SPOT && !(O[OV_VIS+VIS_PB_RUNS] & PB_SIZES)) return 246;
@@ -425,12 +425,12 @@ static int preview_tests(void)
             int button=items[i].id;
             RECT r=items[i].r;
             if (tb_hit((POINT){(r.left+r.right)/2,(r.top+r.bottom)/2})!=button) return 82;
-            if (button>=B_ARROW_FIRST && button<B_ARROW_MENU) modes++;
+            if ((button>=B_ARROW_FIRST && button<B_ARROW_MENU) || button==B_FONT) modes++;
             if (button==B_GEOMETRY_MENU || button==B_ARROW_MENU) return 119;
             if ((button==B_GEOMETRY || button==T_ARROW) && group_hits(button, r)) menus++;
         }
-        if (menus!=2 || modes!=(k<3?3:4)) return 83;
-        if (k==0 || k==6) {
+        if (menus!=2 || modes!=(k==7?1:k<3?3:4)) return 83;
+        if (k==0 || k>=6) {
             RECT clip={0,140,710,310};
             Img im={0};
             if(!img_create(&im,710,170))return 84;
@@ -439,7 +439,7 @@ static int preview_tests(void)
             d_fill(&surf,sel,0xffffff);
             d_frame(&surf,sel,2,0x1683ff);
             draw_toolbar(&surf,clip,vis);
-            if(!image_save(k==0?L"build\\qa\\shapes.png":L"build\\qa\\arrows.png",im.px,im.w,im.w,im.h))return 85;
+            if(!image_save(k==7?L"build\\qa\\text-bar.png":k==0?L"build\\qa\\shapes.png":L"build\\qa\\arrows.png",im.px,im.w,im.w,im.h))return 85;
             img_destroy(&im);
         }
     }
@@ -584,6 +584,89 @@ static void draw_spot(int x, int shape, int color, int size)
     pick_clear();
 }
 
+#include <commdlg.h>
+BOOL qa_choose_font(CHOOSEFONTW *cf)
+{
+    LOGFONTW *lf = cf->lpLogFont;
+    lstrcpyW(lf->lfFaceName, L"Consolas");
+    lf->lfWeight = FW_BOLD;
+    lf->lfItalic = TRUE;
+    lf->lfHeight = -32;
+    return TRUE;
+}
+
+static int text_tests(void)
+{
+    extern void text_begin(POINT), text_edit(int), text_end(bool), text_insert(const WCHAR *,int);
+    extern void on_lbutton_down(POINT), on_lbutton_up(POINT), on_char(WCHAR);
+    extern void annos_reset(void), canvas_free(void);
+    extern RECT caret_rect(void);
+    extern HFONT get_font(int, bool);
+    HDC dc = CreateCompatibleDC(NULL);
+    memcpy(O + OV_MDC, &dc, sizeof dc);
+    put_int(OV_TOOL, T_TEXT);
+    text_begin((POINT){100,100});
+    text_insert(L"A\u4e2d",2);
+    RECT before = caret_rect();
+    text_insert(L"BC\r\nDE",6);
+    POINT click = {before.left, before.top+2};
+    on_lbutton_down(click);
+    on_lbutton_up(click);
+    if (!O[OV_TE_ON] || get_int(OV_TE_CURSOR) != 2 || caret_rect().left != before.left) return 260;
+    on_char('X');
+    WCHAR *s = *(WCHAR **)(O+OV_TE_BUF);
+    if (get_int(OV_TE_LEN)!=8 || memcmp(s,L"A\u4e2dXBC\nDE",16)) return 261;
+    on_key(VK_BACK,0);
+    on_char(8);
+    on_key(VK_DELETE,0);
+    if (get_int(OV_TE_LEN)!=6 || memcmp(s,L"A\u4e2dC\nDE",12)) return 262;
+    text_insert(L"\xd83d\xde00",2);
+    on_key(VK_LEFT,0);
+    if (get_int(OV_TE_CURSOR)!=2) return 263;
+    on_key(VK_RIGHT,0);
+    on_char(8);
+    on_key(VK_HOME,0);
+    on_key(VK_DOWN,0);
+    if (get_int(OV_TE_CURSOR)!=4) return 264;
+    on_key(VK_END,0);
+    on_button(B_FONT);
+    int font = get_int(OV_TE_FONT);
+    LOGFONTW lf;
+    if (!font || get_int(OV_TE_PX)!=32 || !GetObjectW(get_font(font|32,false),sizeof lf,&lf)
+        || !lf.lfItalic || lf.lfWeight!=FW_BOLD) return 265;
+    on_button(B_COLOR+3);
+    int color = get_int(OV_TE_COLOR);
+    click = (POINT){100,caret_rect().top+2};
+    on_lbutton_down(click);
+    on_lbutton_up(click);
+    if (get_int(OV_TE_CURSOR)!=4) return 266;
+    text_end(true);
+    if (get_int(OV_NANN)!=1) return 267;
+    Img out = {0};
+    if (!output_image(&out)) return 268;
+    int ink = 0;
+    for (int y=70;y<200;y++) for (int x=90;x<300;x++)
+        if ((out.px[y*W+x]&0xffffff)==(unsigned)color) ink++;
+    img_destroy(&out);
+    if (!ink) return 269;
+    text_edit(0);
+    if (get_int(OV_TE_FONT)!=font || get_int(OV_TE_COLOR)!=color) return 270;
+    on_key(VK_HOME,0);
+    on_char('Z');
+    on_button(B_SIZE);
+    text_end(true);
+    undo();
+    text_edit(0);
+    if (get_int(OV_TE_LEN)!=6 || get_int(OV_TE_PX)!=32 || get_int(OV_TE_FONT)!=font) return 271;
+    text_end(false);
+    annos_reset();
+    canvas_free();
+    put_int(OV_DEFAULT_FONT,0);
+    put_int(OV_DEFAULT_TEXT_PX,0);
+    put_int(OV_COLOR_IDX,0);
+    return 0;
+}
+
 static int spotlight_tests(void)
 {
     extern int prop_size_idx(void), prop_color_idx(void);
@@ -688,6 +771,8 @@ int WINAPI __wrap_wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
     put_int(tile + TILE_PITCH, W * sizeof(*pixels));
     for (int i = 0; i < W * H; i++)
         pixels[i] = 0xd2e8f7;
+    int text_result = text_tests();
+    if (text_result) return text_result;
     int spot_result = spotlight_tests();
     if (spot_result) return spot_result;
     RECT boxes[] = {{5, 8, 40, 41}, {48, 8, 83, 41}, {91, 8, 126, 41}};

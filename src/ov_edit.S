@@ -243,9 +243,10 @@
 /* text_box(rcx, te.buf, te.len, te.pos, te.px, rsp + c, rsp + lh) */
 .macro TEXTBOX_TE c, lh
         mov rdx, qword ptr OV(OV_TE_BUF)
-        mov r8d, dword ptr OV(OV_TE_LEN)
+        mov r8d, dword ptr OV(OV_TE_CURSOR)
         mov r9, qword ptr OV(OV_TE_POS)
         mov eax, dword ptr OV(OV_TE_PX)
+        or eax, dword ptr OV(OV_TE_FONT)
         mov dword ptr [rsp + 32], eax
         lea rax, [rsp + \c]
         mov qword ptr [rsp + 40], rax
@@ -1091,6 +1092,7 @@ FUNC ove_hit
         mov r8d, dword ptr [rbx + AN_NTEXT]
         mov r9, qword ptr [rdi]
         mov eax, dword ptr [rbx + AN_SIZE]
+        or eax, dword ptr [rbx + AN_FONT]
         mov dword ptr [rsp + 32], eax
         xor eax, eax
         mov qword ptr [rsp + 40], rax
@@ -1637,9 +1639,14 @@ FUNC text_begin
         xor eax, eax
         mov dword ptr OV(OV_TE_EDIT1), eax
         mov dword ptr OV(OV_TE_LEN), eax
+        mov dword ptr OV(OV_TE_CURSOR), eax
+        mov eax, dword ptr OV(OV_DEFAULT_FONT)
+        mov dword ptr OV(OV_TE_FONT), eax
         movsxd rax, dword ptr OV(OV_SIZE_IDX)
         lea rdx, [rip + kFont]
         TOOLPX ecx, [rdx+rax*4], xmm0, xmm1     /* tool_px(T_TEXT, size_idx) */
+        cmp dword ptr OV(OV_DEFAULT_TEXT_PX), 0
+        cmovne ecx, dword ptr OV(OV_DEFAULT_TEXT_PX)
         mov dword ptr OV(OV_TE_PX), ecx
         movsxd rax, dword ptr OV(OV_COLOR_IDX)
         lea rdx, [rip + kColors]
@@ -1649,6 +1656,7 @@ FUNC text_begin
         mov qword ptr [rsp + 48], rax
         xor eax, eax
         mov qword ptr [rsp + 40], rax
+        or ecx, dword ptr OV(OV_TE_FONT)
         mov dword ptr [rsp + 32], ecx
         mov r9, rbx
         xor r8d, r8d
@@ -1730,6 +1738,9 @@ FUNC text_edit
         mov dword ptr OV(OV_TE_EDIT1), edx
         movsxd rcx, dword ptr [rax + AN_NTEXT]
         mov dword ptr OV(OV_TE_LEN), ecx
+        mov edx, dword ptr [rax + AN_FONT]
+        mov dword ptr OV(OV_TE_FONT), edx
+        mov dword ptr OV(OV_TE_CURSOR), ecx
         mov rsi, qword ptr [rax + AN_TEXT]
         mov rdi, qword ptr OV(OV_TE_BUF)
         add rcx, rcx
@@ -1803,6 +1814,9 @@ FUNC text_end
         call pick_delete
         jmp .Ltn_unpick
 .Ltn_changed:
+        mov eax, dword ptr OV(OV_TE_FONT)
+        cmp dword ptr [rdi + AN_FONT], eax
+        jne .Ltn_store
         mov eax, dword ptr OV(OV_TE_LEN)
         cmp dword ptr [rdi + AN_NTEXT], eax
         jne .Ltn_store
@@ -1840,6 +1854,8 @@ FUNC text_end
         mov qword ptr [rdi + AN_TEXT], rsi
         mov eax, dword ptr OV(OV_TE_LEN)
         mov dword ptr [rdi + AN_NTEXT], eax
+        mov eax, dword ptr OV(OV_TE_FONT)
+        mov dword ptr [rdi + AN_FONT], eax
         mov eax, dword ptr OV(OV_TE_PX)
         mov dword ptr [rdi + AN_SIZE], eax
         mov eax, dword ptr OV(OV_TE_COLOR)
@@ -1875,6 +1891,8 @@ FUNC text_end
         mov qword ptr [rdi + AN_TEXT], rax
         mov ecx, dword ptr OV(OV_TE_LEN)
         mov dword ptr [rdi + AN_NTEXT], ecx
+        mov ecx, dword ptr OV(OV_TE_FONT)
+        mov dword ptr [rdi + AN_FONT], ecx
         test rax, rax
         jz .Ltn_newfail
         mov rcx, rdi
@@ -1897,103 +1915,6 @@ FUNC text_end
         pop rdi
         pop rsi
         pop rbx
-        ret
-ENDF
-
-/* void text_insert(const WCHAR *t, int n) */
-FUNC text_insert
-        PUSHREG rbx
-        PUSHREG rsi
-        PUSHREG rdi
-        PUSHREG r12
-        PUSHREG r13
-        PUSHREG r14
-        ALLOC 40
-        ENDPROLOG
-        mov rsi, rcx
-        movsxd rax, edx
-        mov ebx, dword ptr OV(OV_TE_LEN)
-        test eax, eax
-        jle .Lti_store
-        lea r12, [rcx + rax*2]          /* end */
-        mov rdi, qword ptr OV(OV_TE_BUF)
-        mov r13d, dword ptr OV(OV_TE_CAP)
-.Lti_loop:
-        movzx r14d, word ptr [rsi]
-        add rsi, 2
-        cmp r14d, 0x0D                  /* \r: dropped */
-        je .Lti_next
-        cmp r14d, 0x09                  /* \t: a space */
-        jne .Lti_ctl
-        mov r14d, 0x20
-.Lti_ctl:
-        cmp r14d, 0x20
-        jae .Lti_ok
-        cmp r14d, 0x0A                  /* other controls but \n: dropped */
-        jne .Lti_next
-.Lti_ok:
-        cmp ebx, TEXT_MAX
-        jge .Lti_store
-        lea eax, [rbx + 1]
-        cmp eax, r13d
-        jl .Lti_put
-        lea eax, [r13 + r13]            /* cap = cap ? cap * 2 : 64 */
-        mov ecx, 64
-        test r13d, r13d
-        cmovz eax, ecx
-        mov dword ptr [rsp + 32], eax
-        mov rcx, rdi
-        movsxd rdx, eax
-        add rdx, rdx
-        call mem_grow
-        test rax, rax
-        jz .Lti_store
-        mov rdi, rax
-        mov r13d, dword ptr [rsp + 32]
-        mov qword ptr OV(OV_TE_BUF), rdi
-        mov dword ptr OV(OV_TE_CAP), r13d
-.Lti_put:
-        mov word ptr [rdi + rbx*2], r14w
-        inc ebx
-.Lti_next:
-        cmp rsi, r12
-        jb .Lti_loop
-.Lti_store:
-        mov dword ptr OV(OV_TE_LEN), ebx
-        inc dword ptr OV(OV_ACT_VER)
-        add rsp, 40
-        pop r14
-        pop r13
-        pop r12
-        pop rdi
-        pop rsi
-        pop rbx
-        jmp text_caret_update
-ENDF
-
-/* void text_backspace(void): a surrogate pair goes as one */
-FUNC text_backspace
-        ENDPROLOG
-        mov eax, dword ptr OV(OV_TE_LEN)
-        test eax, eax
-        jle .Ltb_ret
-        dec eax
-        jz .Ltb_set
-        mov rcx, qword ptr OV(OV_TE_BUF)
-        movzx edx, word ptr [rcx + rax*2]
-        and edx, 0xFC00
-        cmp edx, 0xDC00                 /* IS_LOW_SURROGATE */
-        jne .Ltb_set
-        movzx edx, word ptr [rcx + rax*2 - 2]
-        and edx, 0xFC00
-        cmp edx, 0xD800                 /* IS_HIGH_SURROGATE */
-        jne .Ltb_set
-        dec eax
-.Ltb_set:
-        mov dword ptr OV(OV_TE_LEN), eax
-        inc dword ptr OV(OV_ACT_VER)
-        jmp text_caret_update
-.Ltb_ret:
         ret
 ENDF
 

@@ -950,7 +950,12 @@ FUNC tip_text
         mov rax, qword ptr [rip + g_tr]
         mov rax, qword ptr [rax + 8 * S_TIP_TOOL4]
         ret
-9:      cmp ecx, B_GEOMETRY
+9:      cmp ecx, B_FONT
+        jne 8f
+        mov rax, qword ptr [rip + g_tr]
+        mov rax, qword ptr [rax + 8 * S_TIP_FONT]
+        ret
+8:      cmp ecx, B_GEOMETRY
         je .Ltip_geometry
         cmp ecx, B_GEOMETRY_MENU
         je .Ltip_geometry
@@ -1020,7 +1025,11 @@ SFUNC pb_runs
         imul rax, rax, AN_BYTES
         add rax, qword ptr Ov(OV_ANN)
         mov ecx, dword ptr [rax + AN_TOOL]
-1:      lea rax, [rip + .Lpb_of]
+1:      cmp ecx, T_TEXT
+        jne 3f
+        mov eax, PB_FONT | PB_SIZES | PB_COLORS | PB_ORDER
+        ret
+3:      lea rax, [rip + .Lpb_of]
         movzx eax, byte ptr [rax + rcx]
         test eax, eax
         jz 2f
@@ -1600,6 +1609,7 @@ FUNC compute_visual
         mov r8d, dword ptr Ov(OV_TE_LEN)
         mov r9, qword ptr Ov(OV_TE_POS)
         mov eax, dword ptr Ov(OV_TE_PX)
+        or eax, dword ptr Ov(OV_TE_FONT)
         mov dword ptr [rsp + 32], eax
         mov qword ptr [rsp + 40], 0
         mov qword ptr [rsp + 48], 0
@@ -2308,6 +2318,7 @@ SFUNC live_area
         mov r8d, dword ptr Ov(OV_TE_LEN)
         mov r9, qword ptr Ov(OV_TE_POS)
         mov eax, dword ptr Ov(OV_TE_PX)
+        or eax, dword ptr Ov(OV_TE_FONT)
         mov dword ptr [rsp + 32], eax
         mov qword ptr [rsp + 40], 0
         mov qword ptr [rsp + 48], 0
@@ -3741,6 +3752,7 @@ FUNC draw_pick
         mov rax, qword ptr [r14 + AN_PT]
         mov r9, qword ptr [rax]
         mov eax, dword ptr [r14 + AN_SIZE]
+        or eax, dword ptr [r14 + AN_FONT]
         mov dword ptr [rsp + 32], eax
         mov qword ptr [rsp + 40], 0
         mov qword ptr [rsp + 48], 0
@@ -4588,7 +4600,14 @@ FUNC draw_toolbar
         mov dword ptr [rsp + 32], eax
         call toolbar_group_icon
         jmp .Ldt_next
-27:     cmp ebp, B_MORE
+27:     cmp ebp, B_FONT
+        jne 28f
+        mov rcx, rbx
+        lea rdx, [rdi + ITEM_RC]
+        mov r8d, eax
+        call font_icon
+        jmp .Ldt_next
+28:     cmp ebp, B_MORE
         jne 24f
         mov rcx, rbx
         lea rdx, [rdi + ITEM_RC]
@@ -4916,6 +4935,7 @@ SFUNC paint_rect
         mov r8d, dword ptr Ov(OV_TE_LEN)
         mov r9, qword ptr Ov(OV_TE_POS)
         mov eax, dword ptr Ov(OV_TE_PX)
+        or eax, dword ptr Ov(OV_TE_FONT)
         mov dword ptr [rsp + 32], eax
         mov eax, dword ptr Ov(OV_TE_COLOR)
         mov dword ptr [rsp + 40], eax
@@ -4926,6 +4946,7 @@ SFUNC paint_rect
         mov r8d, dword ptr Ov(OV_TE_LEN)
         mov r9, qword ptr Ov(OV_TE_POS)
         mov eax, dword ptr Ov(OV_TE_PX)
+        or eax, dword ptr Ov(OV_TE_FONT)
         mov dword ptr [rsp + 32], eax
         lea rax, [rsp + PB_C]
         mov qword ptr [rsp + 40], rax

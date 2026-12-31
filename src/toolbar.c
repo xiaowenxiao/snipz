@@ -15,7 +15,7 @@ static int properties(int runs, int *ids)
     const int groups[][3] = {
         {PB_SHAPES, B_SHAPE_FIRST, 3},
         {PB_ARROWS, B_ARROW_FIRST, 4}, {PB_PRIVACY, B_PRIVACY_FIRST, 3},
-        {PB_SIZES, B_SIZE, 3}, {PB_SPOT, B_SPOT_OPTIONS, 1}, {PB_COLORS, B_COLOR, 8},
+        {PB_FONT, B_FONT, 1}, {PB_SIZES, B_SIZE, 3}, {PB_SPOT, B_SPOT_OPTIONS, 1}, {PB_COLORS, B_COLOR, 8},
         {PB_ORDER, B_FRONT, 2}
     };
     int n = 0;
@@ -193,6 +193,18 @@ int preview_menu(HWND owner, POINT client, const WCHAR **labels, const int *ids,
     return choice;
 }
 
+/* A with a small chevron, sized in the same units as the tool glyphs. */
+void font_icon(const Surf *s, const RECT *r, uint32_t color)
+{
+    float x = (r->left + r->right)*.5f, y = (r->top + r->bottom)*.5f;
+    float u = bar_icon / 20.f, w = MAXI(1.f, 1.85f*u);
+    d_line(s, x-9*u, y+7*u, x-3*u, y-7*u, w, color, 255);
+    d_line(s, x-3*u, y-7*u, x+3*u, y+7*u, w, color, 255);
+    d_line(s, x-7*u, y+2*u, x+u, y+2*u, w, color, 255);
+    d_line(s, x+4*u, y-u, x+6.5f*u, y+1.5f*u, w, color, 255);
+    d_line(s, x+6.5f*u, y+1.5f*u, x+9*u, y-u, w, color, 255);
+}
+
 void more_icon(const Surf *s, const RECT *r, uint32_t color)
 {
     float x = (r->left + r->right)*.5f, y = (r->top + r->bottom)*.5f;
@@ -207,7 +219,9 @@ int toolbar_more(HWND owner, POINT pt, const unsigned char *v)
     HMENU menu = CreatePopupMenu();
     if (!menu)
         return 0;
-    int ids[24], n = properties(v[VIS_PB_RUNS], ids);
+    int runs, ids[24];
+    memcpy(&runs, v + VIS_PB_RUNS, sizeof runs);
+    int n = properties(runs, ids);
     uint64_t key;
     memcpy(&key, v + VIS_TB_KEY, sizeof key);
     int tool = (int)(key >> 35) & 15;

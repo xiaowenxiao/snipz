@@ -569,14 +569,18 @@ FUNC get_font
 .Lgf_slot:
         add rbx, r9
         mov ecx, esi
-        neg ecx
+        test ecx, 0xffff0000
+        jz 1f
+        call create_text_font
+        jmp 2f
+1:      neg ecx
         mov edx, OB_FW_NORMAL
         mov eax, OB_FW_BOLD
         test edi, edi
         cmovnz edx, eax
         mov r8d, OB_ANTIALIASED_QUALITY
         call ovb_font
-        mov dword ptr [rbx + OB_FONT_PX], esi
+2:      mov dword ptr [rbx + OB_FONT_PX], esi
         mov byte ptr [rbx + OB_FONT_BOLD], dil
         mov qword ptr [rbx + OB_FONT_F], rax
 .Lgf_ret:
@@ -1475,6 +1479,7 @@ FUNC anno_bounds
         mov r8d, dword ptr [rsi + AN_NTEXT]
         mov r9, qword ptr [r11]
         mov eax, dword ptr [rsi + AN_SIZE]
+        or eax, dword ptr [rsi + AN_FONT]
         mov dword ptr [rsp + 32], eax
         mov qword ptr [rsp + 40], 0
         mov qword ptr [rsp + 48], 0
@@ -1932,6 +1937,7 @@ FUNC anno_render
         mov r8d, dword ptr [rbx + AN_NTEXT]
         mov r9, qword ptr [r11]
         mov eax, dword ptr [rbx + AN_SIZE]
+        or eax, dword ptr [rbx + AN_FONT]
         mov dword ptr [rsp + 32], eax
         mov eax, dword ptr [rbx + AN_COLOR]
         mov dword ptr [rsp + 40], eax

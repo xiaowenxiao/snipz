@@ -915,6 +915,7 @@ X(PRIVACY_BLUR, "模糊", "模糊", "Blur", "ぼかし", "흐림", "Flou", "Weic
 X(PRIVACY_ERASE,
   "智能擦除", "智慧擦除", "Smart erase", "スマート消去", "스마트 지우기", "Effacement intelligent",
   "Intelligentes Entfernen", "Borrado inteligente")
+X(TIP_FONT, "字体与样式", "字型與樣式", "Font and style", "フォント", "글꼴", "Police et style", "Schriftart", "Fuente")
 X(TIP_TOOL1, "矩形  Ctrl+1", "矩形  Ctrl+1", "Rectangle  Ctrl+1", "四角形  Ctrl+1", "사각형  Ctrl+1",
   "Rectangle  Ctrl+1", "Rechteck  Ctrl+1", "Rectángulo  Ctrl+1")
 X(TIP_TOOL2, "椭圆  Ctrl+2", "橢圓  Ctrl+2", "Ellipse  Ctrl+2", "楕円  Ctrl+2", "타원  Ctrl+2", "Ellipse  Ctrl+2",

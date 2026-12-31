@@ -66,6 +66,8 @@
 #define B_ARROW_FIRST                12    /* solid, open, wide, double */
 #define B_SHAPE_FIRST                16    /* rectangle, ellipse, spotlight */
 #define B_ARROW_MENU                 19
+#define PB_FONT                      256
+#define B_FONT                       39
 #define PB_SIZES                     1
 #define PB_COLORS                    2
 #define PB_ORDER                     4
@@ -144,6 +146,7 @@
 #define AN_TEXT                      32
 #define AN_NTEXT                     40
 #define AN_NUM                       44
+#define AN_FONT                      AN_NUM /* font id in upper 16 bits of the font cache key */
 #define AN_ARROW_STYLE               AN_NUM /* these tools never share an annotation */
 #define AN_SPOT_OUTLINE              AN_BEND /* only arrows use bend */
 #define AN_SPOT_SHAPE                AN_NUM
@@ -291,7 +294,11 @@
 #define OV_PRIVACY_MODE               2800
 #define OV_LAST_PRIVACY_MODE          2804
 #define OV_SPOT_SIZE_IDX             2808
-#define OV_BYTES                     2816
+#define OV_TE_CURSOR                 2812
+#define OV_TE_FONT                   2816
+#define OV_DEFAULT_FONT              2820
+#define OV_DEFAULT_TEXT_PX           2824
+#define OV_BYTES                     2832
 
 /* element sizes */
 #define OV_FONTS_BYTES               16
