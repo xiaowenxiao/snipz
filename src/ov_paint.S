@@ -950,7 +950,13 @@ FUNC tip_text
         mov rax, qword ptr [rip + g_tr]
         mov rax, qword ptr [rax + 8 * S_TIP_TOOL4]
         ret
-9:      cmp ecx, B_FONT
+9:      lea eax, [rcx - B_TEXT_SIZE]
+        cmp eax, B_STRIKE - B_TEXT_SIZE
+        ja 8f
+        mov rcx, qword ptr [rip + g_tr]
+        mov rax, qword ptr [rcx + rax*8 + 8 * S_TIP_TEXT_SIZE]
+        ret
+8:      cmp ecx, B_FONT
         jne 8f
         mov rax, qword ptr [rip + g_tr]
         mov rax, qword ptr [rax + 8 * S_TIP_FONT]
@@ -1027,7 +1033,7 @@ SFUNC pb_runs
         mov ecx, dword ptr [rax + AN_TOOL]
 1:      cmp ecx, T_TEXT
         jne 3f
-        mov eax, PB_FONT | PB_SIZES | PB_COLORS | PB_ORDER
+        mov eax, PB_FONT | PB_COLORS | PB_ORDER
         ret
 3:      lea rax, [rip + .Lpb_of]
         movzx eax, byte ptr [rax + rcx]
@@ -1464,7 +1470,13 @@ FUNC place_toolbar
         and eax, 0x7F
         shl rax, 17
 13:     or rsi, rax
-        xor ecx, ecx
+        cmp byte ptr Ov(OV_TE_ON), 0
+        je 18f
+        call rich_history
+        shl rax, 24
+        or rsi, rax
+        jmp 19f
+18:     xor ecx, ecx
         mov eax, dword ptr Ov(OV_NOPS)
         test eax, eax
         setg cl
@@ -1475,7 +1487,7 @@ FUNC place_toolbar
         setl cl
         shl rcx, 25
         or rsi, rcx
-        mov eax, dword ptr Ov(OV_TIP)
+19:     mov eax, dword ptr Ov(OV_TIP)
         and eax, 0x7F
         shl rax, 26
         or rsi, rax
@@ -1511,7 +1523,12 @@ FUNC place_toolbar
         call prop_arrow_style
         shl rax, TB_ARROW_SHIFT
         or rsi, rax
-        mov qword ptr [rbx + VIS_TB_KEY], rsi
+        cmp r12d, T_TEXT
+        jne 18f
+        call text_visual
+        shl rax, 48
+        or rsi, rax
+18:     mov qword ptr [rbx + VIS_TB_KEY], rsi
         add rsp, 896
         pop r15
         pop r14
@@ -1613,7 +1630,7 @@ FUNC compute_visual
         mov dword ptr [rsp + 32], eax
         mov qword ptr [rsp + 40], 0
         mov qword ptr [rsp + 48], 0
-        call text_box
+        call rich_bounds
         lea rcx, [rsp + CV_T]
         mov rdx, rcx
         mov r8d, dword ptr [rip + .Ls4]
@@ -1823,7 +1840,14 @@ ENDF
         .endif
 SFUNC item_look
         ENDPROLOG
-        xor r8d, r8d                            /* active */
+        cmp ecx, B_FONT
+        je 20f
+        lea eax, [rcx - B_TEXT_SIZE]
+        cmp eax, B_STRIKE - B_TEXT_SIZE
+        ja 21f
+20:     mov rax, rdx
+        ret
+21:     xor r8d, r8d                            /* active */
         mov eax, edx
         and eax, 15                             /* O.tool */
         lea r9d, [rcx - B_ARROW_FIRST]
@@ -1831,6 +1855,7 @@ SFUNC item_look
         ja 3f
         mov rax, rdx
         shr rax, TB_ARROW_SHIFT
+        and eax, 3
         add eax, B_ARROW_FIRST
         cmp r9d, 4
         jb 2f
@@ -1923,6 +1948,7 @@ SFUNC item_look
         or eax, 0x400
 14:     mov r11, rdx
         shr r11, TB_ARROW_SHIFT
+        and r11d, 3
         shl r11d, 16
         or eax, r11d
 12:     cmp ecx, T_MOSAIC
@@ -2322,7 +2348,7 @@ SFUNC live_area
         mov dword ptr [rsp + 32], eax
         mov qword ptr [rsp + 40], 0
         mov qword ptr [rsp + 48], 0
-        call text_box
+        call rich_bounds
         lea rcx, [rsp + LA_T]
         mov rdx, rcx
         mov r8d, dword ptr [rip + .Ls4]
@@ -3756,7 +3782,7 @@ FUNC draw_pick
         mov dword ptr [rsp + 32], eax
         mov qword ptr [rsp + 40], 0
         mov qword ptr [rsp + 48], 0
-        call text_box
+        call rich_box
         lea rcx, [rsp + DP_BOX]
         mov rdx, rcx
         mov r8d, dword ptr [rip + .Ls4]
@@ -3776,7 +3802,11 @@ FUNC draw_pick
         mov eax, dword ptr [rip + .Ls3]
         mov dword ptr [rsp + 32], eax
         call d_dash_frame
-        jmp .Ldp_ret
+        cmp dword ptr [r14 + AN_TOOL], T_TEXT
+        jne .Ldp_ret
+        mov rax, qword ptr [rsp + DP_BOX + RC_R]
+        mov qword ptr [rsp + DP_HP], rax
+        mov edi, 1
 2:      xor esi, esi                            /* k */
 3:      cmp esi, edi
         jge .Ldp_ret
@@ -4525,18 +4555,19 @@ FUNC draw_toolbar
         cmp ebp, eax
         jne 2f
         mov r12d, 1
-2:      xor r13d, r13d                          /* disabled */
-        cmp ebp, B_UNDO
-        jne 3f
-        cmp dword ptr Ov(OV_NOPS), 0
-        jne 3f
-        mov r13d, 1
-3:      cmp ebp, B_REDO
-        jne 4f
-        mov eax, dword ptr Ov(OV_NOPS)
-        cmp eax, dword ptr Ov(OV_NOPS_ALL)
-        jl 4f
-        mov r13d, 1
+2:      lea eax, [rbp - B_BOLD]
+        cmp eax, B_STRIKE - B_BOLD
+        ja 3f
+        mov ecx, ebp
+        call text_button_on
+        mov r12d, eax
+3:      xor r13d, r13d
+        lea eax, [rbp - B_UNDO]
+        cmp eax, 1
+        ja 4f
+        add eax, 24
+        bt qword ptr [rsi + VIS_TB_KEY], rax
+        setnc r13b
 4:      cmp ebp, B_FRONT                        /* front, back: the key's bit, id + 4, says the pick can go there */
         jb 16f
         cmp ebp, B_BACK
@@ -4593,6 +4624,7 @@ FUNC draw_toolbar
         jne 27f
         mov r8, qword ptr [rsi + VIS_TB_KEY]
         shr r8, TB_ARROW_SHIFT
+        and r8d, 3
 26:     mov rcx, rbx
         mov rdx, rdi
         mov r9d, eax
@@ -4601,11 +4633,15 @@ FUNC draw_toolbar
         call toolbar_group_icon
         jmp .Ldt_next
 27:     cmp ebp, B_FONT
-        jne 28f
-        mov rcx, rbx
+        je 29f
+        lea ecx, [rbp - B_TEXT_SIZE]
+        cmp ecx, B_STRIKE - B_TEXT_SIZE
+        ja 28f
+29:     mov rcx, rbx
         lea rdx, [rdi + ITEM_RC]
-        mov r8d, eax
-        call font_icon
+        mov r8d, ebp
+        mov r9d, eax
+        call text_icon
         jmp .Ldt_next
 28:     cmp ebp, B_MORE
         jne 24f
@@ -4939,7 +4975,7 @@ SFUNC paint_rect
         mov dword ptr [rsp + 32], eax
         mov eax, dword ptr Ov(OV_TE_COLOR)
         mov dword ptr [rsp + 40], eax
-        call text_draw
+        call rich_draw
         API GdiFlush
         lea rcx, [rsp + PB_TMP]
         mov rdx, qword ptr Ov(OV_TE_BUF)
@@ -4952,7 +4988,7 @@ SFUNC paint_rect
         mov qword ptr [rsp + 40], rax
         lea rax, [rsp + PB_LH]
         mov qword ptr [rsp + 48], rax
-        call text_box
+        call rich_box
         lea rcx, [rsp + PB_TMP]
         mov rdx, rcx
         mov r8d, dword ptr [rip + .Ls4]
@@ -4966,6 +5002,9 @@ SFUNC paint_rect
         call d_dash_frame
         cmp byte ptr Ov(OV_DC), 0               /* the system caret is not composed: draw it */
         je .Lpb_deco
+        call rich_selected
+        test eax, eax
+        jnz .Lpb_deco
         cmp byte ptr Ov(OV_TE_CARET_OFF), 0
         jne .Lpb_deco
         lea rcx, [rsp + PB_TMP2]

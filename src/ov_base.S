@@ -1483,7 +1483,7 @@ FUNC anno_bounds
         mov dword ptr [rsp + 32], eax
         mov qword ptr [rsp + 40], 0
         mov qword ptr [rsp + 48], 0
-        call text_box
+        call rich_bounds
         mov eax, dword ptr [rsp + AB_TMP + RC_L]
         mov edx, dword ptr [rsp + AB_TMP + RC_T]
         mov r8d, dword ptr [rsp + AB_TMP + RC_R]
@@ -1941,7 +1941,7 @@ FUNC anno_render
         mov dword ptr [rsp + 32], eax
         mov eax, dword ptr [rbx + AN_COLOR]
         mov dword ptr [rsp + 40], eax
-        call text_draw
+        call rich_draw
         jmp .Lar_flush
 .Lar_number:
         movq xmm0, qword ptr [r11]
@@ -2123,7 +2123,7 @@ FUNC anno_copy
         test rcx, rcx
         jz .Lac_ok
         mov edx, dword ptr [rdi + AN_NTEXT]
-        call wcs_dup
+        call rich_copy
         mov qword ptr [rbx + AN_TEXT], rax
         test rax, rax
         jz .Lac_fail_pt
@@ -2180,10 +2180,9 @@ FUNC anno_same
         movsxd r8, dword ptr [rcx + AN_NTEXT]
         test r8d, r8d
         jz .Las_yes
-        add r8, r8
-        mov r9, qword ptr [rcx + AN_TEXT]
-        mov r10, qword ptr [rdx + AN_TEXT]
-        MEMEQ .Las_no
+        mov rcx, qword ptr [rcx + AN_TEXT]
+        mov rdx, qword ptr [rdx + AN_TEXT]
+        jmp rich_equal
 .Las_yes:
         mov eax, 1
         ret

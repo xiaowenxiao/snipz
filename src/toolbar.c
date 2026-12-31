@@ -15,7 +15,7 @@ static int properties(int runs, int *ids)
     const int groups[][3] = {
         {PB_SHAPES, B_SHAPE_FIRST, 3},
         {PB_ARROWS, B_ARROW_FIRST, 4}, {PB_PRIVACY, B_PRIVACY_FIRST, 3},
-        {PB_FONT, B_FONT, 1}, {PB_SIZES, B_SIZE, 3}, {PB_SPOT, B_SPOT_OPTIONS, 1}, {PB_COLORS, B_COLOR, 8},
+        {PB_FONT, B_FONT, 1}, {PB_FONT, B_TEXT_SIZE, 5}, {PB_SIZES, B_SIZE, 3}, {PB_SPOT, B_SPOT_OPTIONS, 1}, {PB_COLORS, B_COLOR, 8},
         {PB_ORDER, B_FRONT, 2}
     };
     int n = 0;
@@ -69,6 +69,8 @@ static int flow(const int *ids, int n, RECT *box, Item *out)
             continue;
         }
         int width = bar_button;
+        if (id == B_FONT || id == B_TEXT_SIZE)
+            width = MINI(end-start, id==B_FONT ? 4*bar_button : 2*bar_button);
         int need = width;
         if (id == B_FRONT && end - start >= 2 * bar_button)
             need = 2 * bar_button; /* wrap the layer controls together */
@@ -191,18 +193,6 @@ int preview_menu(HWND owner, POINT client, const WCHAR **labels, const int *ids,
         if (icons[i].bmp)
             img_destroy(&icons[i]);
     return choice;
-}
-
-/* A with a small chevron, sized in the same units as the tool glyphs. */
-void font_icon(const Surf *s, const RECT *r, uint32_t color)
-{
-    float x = (r->left + r->right)*.5f, y = (r->top + r->bottom)*.5f;
-    float u = bar_icon / 20.f, w = MAXI(1.f, 1.85f*u);
-    d_line(s, x-9*u, y+7*u, x-3*u, y-7*u, w, color, 255);
-    d_line(s, x-3*u, y-7*u, x+3*u, y+7*u, w, color, 255);
-    d_line(s, x-7*u, y+2*u, x+u, y+2*u, w, color, 255);
-    d_line(s, x+4*u, y-u, x+6.5f*u, y+1.5f*u, w, color, 255);
-    d_line(s, x+6.5f*u, y+1.5f*u, x+9*u, y-u, w, color, 255);
 }
 
 void more_icon(const Surf *s, const RECT *r, uint32_t color)

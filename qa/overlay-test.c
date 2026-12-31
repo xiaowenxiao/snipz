@@ -379,6 +379,18 @@ static int layout_tests(void)
                 img_destroy(&im);
             }
         }
+        put_int(OV_TOOL,T_TEXT);
+        memset(vis,0,VIS_BYTES);
+        place_toolbar(vis);
+        int nt=tb_items(vis,items), buttons=0;
+        for (int i=0;i<nt;i++) {
+            RECT r=items[i].r;
+            if (r.left<right.left || r.right>right.right || r.top<right.top || r.bottom>right.bottom) return 305;
+            if (tb_hit((POINT){(r.left+r.right)/2,(r.top+r.bottom)/2})!=items[i].id) return 306;
+            if (items[i].id==B_FONT || (items[i].id>=B_TEXT_SIZE && items[i].id<=B_STRIKE)) buttons++;
+        }
+        if (buttons!=6) return 307;
+        put_int(OV_TOOL,T_MOSAIC);
     }
     /* Bottom right lies above the right monitor, nearer to it than the left. */
     RECT offset = {2120, 0, 2460, 80};
@@ -629,6 +641,8 @@ static int text_tests(void)
     on_key(VK_DOWN,0);
     if (get_int(OV_TE_CURSOR)!=4) return 264;
     on_key(VK_END,0);
+    extern int text_key(int,int,int);
+    text_key('A',1,0);
     on_button(B_FONT);
     int font = get_int(OV_TE_FONT);
     LOGFONTW lf;
@@ -662,6 +676,259 @@ static int text_tests(void)
     annos_reset();
     canvas_free();
     put_int(OV_DEFAULT_FONT,0);
+    put_int(OV_DEFAULT_TEXT_PX,0);
+    put_int(OV_COLOR_IDX,0);
+    return 0;
+}
+
+static WCHAR copied[128];
+bool __wrap_clip_put_text(HWND owner,const WCHAR *p)
+{
+    lstrcpynW(copied,p,COUNTOF(copied));
+    return true;
+}
+extern void text_insert(const WCHAR *,int);
+void __wrap_text_paste(void) { text_insert(copied,lstrlenW(copied)); }
+
+static int mixed_tests(void)
+{
+    extern void text_begin(POINT),text_edit(int),text_end(bool),on_char(WCHAR);
+    extern void on_lbutton_down(POINT),on_lbutton_up(POINT),on_mouse_move(POINT);
+    extern void rich_draw(HDC,const WCHAR *,int,POINT,int,int);
+    extern void annos_reset(void),canvas_free(void);
+    extern int text_key(int,int,int),text_button_on(int);
+    extern RECT caret_rect(void);
+    put_int(OV_TOOL,T_TEXT);
+    put_int(OV_SIZE_IDX,1);
+    text_begin((POINT){40,70});
+    text_insert(L"ABC ",4);
+    RECT left=caret_rect();
+    text_insert(L"12:30",5);
+    RECT right=caret_rect();
+    text_insert(L" DEF\nXYZ",8);
+    RECT last=caret_rect();
+    POINT a={left.left,left.top+3},b={right.left,right.top+3};
+    on_lbutton_down(b);
+    on_mouse_move(a);
+    on_lbutton_up(a);
+    text_key('C',1,0);
+    if (lstrcmpW(copied,L"12:30") || get_int(OV_DRAG)!=DR_NONE) return 280;
+    on_button(B_FONT);
+    on_button(B_COLOR+4);
+    on_button(B_UNDERLINE);
+    on_button(B_STRIKE);
+    if (!text_button_on(B_BOLD) || !text_button_on(B_ITALIC) ||
+        !text_button_on(B_UNDERLINE) || !text_button_on(B_STRIKE)) return 281;
+    on_button(B_UNDO);
+    if (text_button_on(B_STRIKE)) return 282;
+    on_button(B_REDO);
+    if (!text_button_on(B_STRIKE)) return 283;
+    on_button(B_STRIKE);
+    text_key('C',1,0);
+    if (lstrcmpW(copied,L"12:30")) return 284;
+    Img im={0};
+    if (!img_create(&im,390,165)) return 285;
+    Surf surf=surf_img(&im,0,0);
+    d_fill(&surf,surf.clip,0xffffff);
+    rich_draw(im.dc,*(WCHAR **)(O+OV_TE_BUF),get_int(OV_TE_LEN),*(POINT *)(O+OV_TE_POS),24,0);
+    GdiFlush();
+    int blue=0;
+    for (int i=0;i<im.w*im.h;i++) blue+=(im.px[i]&0xffffff)==0x1d65cf;
+    if (blue<50 || !image_save(L"build\\qa\\text-selection.png",im.px,im.w,im.w,im.h)) return 286;
+    img_destroy(&im);
+    text_key('X',1,0);
+    if (get_int(OV_TE_LEN)!=12) return 287;
+    text_key('V',1,0);
+    if (get_int(OV_TE_LEN)!=17) return 288;
+    text_key('Z',1,0);
+    text_key('Z',1,0);
+    text_key(VK_RIGHT,0,0);
+    if (get_int(OV_TE_CURSOR)!=9 || !text_button_on(B_UNDERLINE)) return 289;
+    text_key(VK_RIGHT,0,0);
+    if (text_button_on(B_UNDERLINE) || get_int(OV_TE_COLOR)!=0xe53935) return 290;
+    text_key(VK_END,1,0);
+    last=caret_rect();
+    POINT z={last.left,last.top+1};
+    on_lbutton_down(a);
+    on_mouse_move(z);
+    on_lbutton_up(z);
+    text_key('C',1,0);
+    if (lstrcmpW(copied,L"12:30 DEF\r\nXYZ")) return 291;
+    extern LRESULT CALLBACK ov_proc(HWND,UINT,WPARAM,LPARAM);
+    ov_proc(*(HWND *)(O+OV_HWND),WM_CHAR,0x4e2d,1);
+    if ((*(WCHAR **)(O+OV_TE_BUF))[4]!=0x4e2d || get_int(OV_TE_LEN)!=5) return 292;
+    text_key('Z',1,0);
+    text_key('Y',1,0);
+    if (get_int(OV_TE_LEN)!=5) return 293;
+    text_key('Z',1,0);
+    text_key('A',1,0);
+    text_key('C',1,0);
+    if (lstrcmpW(copied,L"ABC 12:30 DEF\r\nXYZ")) return 294;
+    text_key(VK_END,1,0);
+    text_key('B',1,0);
+    text_key('I',1,0);
+    text_key('U',1,0);
+    on_char(0xd83d);
+    on_char(0xde00);
+    if (get_int(OV_TE_LEN)!=19 || !text_button_on(B_BOLD)) return 295;
+    text_key('Z',1,0);
+    if (get_int(OV_TE_LEN)!=17) return 296;
+    text_end(true);
+    Img out={0};
+    if (!output_image(&out)) return 297;
+    int red=0;
+    blue=0;
+    for (int y=40;y<160;y++) for (int x=20;x<390;x++) {
+        unsigned c=out.px[y*W+x]&0xffffff;
+        red+=c==0xe53935;
+        blue+=c==0x1e88e5;
+        if (c==0x1d65cf) return 298;
+    }
+    if (!red || !blue || !image_save(L"build\\qa\\text-export.png",out.px,W,390,165)) return 299;
+    img_destroy(&out);
+    text_edit(0);
+    text_key(VK_HOME,1,0);
+    for (int i=0;i<5;i++) text_key(VK_RIGHT,0,0);
+    if (get_int(OV_TE_COLOR)!=0x1e88e5 || !text_button_on(B_UNDERLINE) || get_int(OV_TE_PX)!=32) return 300;
+    text_key(VK_RIGHT,0,1);
+    text_key('C',1,0);
+    if (lstrcmpW(copied,L"2")) return 301;
+    on_button(B_COLOR+3);
+    text_end(true);
+    undo();
+    text_edit(0);
+    text_key(VK_HOME,1,0);
+    for (int i=0;i<6;i++) text_key(VK_RIGHT,0,0);
+    if (get_int(OV_TE_COLOR)!=0x1e88e5) return 302;
+    text_end(false);
+    redo();
+    text_edit(0);
+    text_key(VK_HOME,1,0);
+    for (int i=0;i<6;i++) text_key(VK_RIGHT,0,0);
+    if (get_int(OV_TE_COLOR)!=0x43a047) return 303;
+    text_end(false);
+    pick_set(0);
+    on_button(B_COLOR+1);
+    pick_clear();
+    text_edit(0);
+    text_key(VK_HOME,1,0);
+    for (int i=0;i<6;i++) text_key(VK_RIGHT,0,0);
+    if (get_int(OV_TE_COLOR)!=0xfb8c00 || !text_button_on(B_UNDERLINE)) return 304;
+    text_end(false);
+    annos_reset();
+    canvas_free();
+    put_int(OV_DEFAULT_FONT,0);
+    put_int(OV_DEFAULT_TEXT_PX,0);
+    put_int(OV_COLOR_IDX,0);
+    put_int(OV_SIZE_IDX,0);
+    return 0;
+}
+
+static int text_pointer_tests(void)
+{
+    extern void text_begin(POINT),text_end(bool),on_dblclick(POINT);
+    extern void annos_reset(void),canvas_free(void),on_lbutton_down(POINT),on_lbutton_up(POINT);
+    extern int text_key(int,int,int),qa_font_scroll(void);
+    extern HCURSOR cursor_for(POINT);
+    if (!qa_font_scroll()) return 308;
+    put_int(OV_TOOL,T_TEXT);
+    put_int(OV_DEFAULT_TEXT_PX,36);
+    text_begin((POINT){40,70});
+    const WCHAR sample[]=L"\u6587\u5b57  ABC  123";
+    text_insert(sample,COUNTOF(sample)-1);
+    text_key('A',1,0);
+    on_button(B_STRIKE);
+    text_end(true);
+    Img out={0};
+    if (!output_image(&out)) return 309;
+    int top=140,bottom=0,first=140,last=0;
+    for (int y=0;y<140;y++) {
+        int ink=0;
+        for (int x=40;x<380;x++)
+            if ((out.px[y*W+x]&0xffffff)!=0xd2e8f7) ink++;
+        if (ink) { top=MINI(top,y); bottom=y; }
+        if (ink>175) { first=MINI(first,y); last=y; }
+    }
+    if (!image_save(L"build\\qa\\text-strike.png",out.px,W,390,140)) return 310;
+    img_destroy(&out);
+    if (first>last || first+last-top-bottom>4 || top+bottom-first-last>4) return 311;
+    POINT p={65,70};
+    HCURSOR beam=LoadCursorW(NULL,MAKEINTRESOURCEW(32513));
+    HCURSOR move=LoadCursorW(NULL,MAKEINTRESOURCEW(32646));
+    memcpy(O+OV_C_IBEAM,&beam,sizeof beam);
+    memcpy(O+OV_C_MOVE,&move,sizeof move);
+    if (!beam || !move || cursor_for(p)!=move) return 312;
+    put_int(OV_TOOL,T_NONE);
+    on_lbutton_down(p);
+    on_lbutton_up(p);
+    on_dblclick(p);
+    if (!O[OV_TE_ON] || cursor_for(p)!=beam || GetCursor()!=beam) return 313;
+    on_lbutton_down(p);
+    if (cursor_for((POINT){410,300})!=beam) return 314;
+    on_lbutton_up(p);
+    text_end(true);
+    if (cursor_for(p)!=move) return 315;
+    annos_reset();
+    canvas_free();
+    put_int(OV_DEFAULT_FONT,0);
+    put_int(OV_DEFAULT_TEXT_PX,0);
+    return 0;
+}
+
+static int scale_tests(void)
+{
+    extern void text_begin(POINT),text_end(bool),text_edit(int),text_wheel(int);
+    extern int text_key(int,int,int),text_mixed(void),pick_grab_at(POINT);
+    extern RECT caret_rect(void);
+    extern void annos_reset(void),canvas_free(void);
+    put_int(OV_TOOL,T_TEXT);
+    put_int(OV_DEFAULT_TEXT_PX,24);
+    text_begin((POINT){60,90});
+    text_insert(L"ABC",3);
+    text_key(VK_LEFT,0,0);
+    text_key(VK_LEFT,0,1);
+    text_wheel(12);
+    on_button(B_COLOR+4);
+    text_key('A',1,0);
+    if (!text_mixed()) return 320;
+    text_key(VK_END,0,0);
+    RECT end=caret_rect();
+    POINT grip={end.left+4,end.bottom+4};
+    text_end(true);
+    pick_set(0);
+    int code=pick_grab_at(grip);
+    if (!text_mixed() || code!=(EDGE_R|EDGE_B)) return 321;
+    begin_grab(code,grip);
+    POINT bigger={grip.x+end.left-60,grip.y+end.bottom-end.top};
+    grab_update(bigger);
+    end_grab();
+    text_edit(0);
+    text_key(VK_HOME,0,0);
+    if (get_int(OV_TE_PX)!=48) return 322;
+    text_end(false);
+    undo();
+    pick_set(0);
+    for (int i=0;i<5;i++) { on_wheel(120); on_wheel(-120); }
+    for (int i=0;i<3;i++) on_wheel(120);
+    text_edit(0);
+    if (get_int(OV_TE_PX)!=30) return 323;
+    text_key(VK_LEFT,0,0);
+    if (get_int(OV_TE_PX)!=60 || get_int(OV_TE_COLOR)!=0x1e88e5) return 324;
+    text_key('A',1,0);
+    on_button(B_SIZE+1);
+    if (text_mixed() || get_int(OV_TE_PX)!=24) return 325;
+    text_end(true);
+    undo();
+    pick_set(0);
+    if (!text_mixed()) return 326;
+    for (int i=0;i<3;i++) on_wheel(-120);
+    text_edit(0);
+    if (get_int(OV_TE_PX)!=24) return 327;
+    text_key(VK_LEFT,0,0);
+    if (get_int(OV_TE_PX)!=48) return 328;
+    text_end(false);
+    annos_reset();
+    canvas_free();
     put_int(OV_DEFAULT_TEXT_PX,0);
     put_int(OV_COLOR_IDX,0);
     return 0;
@@ -773,6 +1040,12 @@ int WINAPI __wrap_wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
         pixels[i] = 0xd2e8f7;
     int text_result = text_tests();
     if (text_result) return text_result;
+    int mixed_result = mixed_tests();
+    if (mixed_result) return mixed_result;
+    int pointer_result = text_pointer_tests();
+    if (pointer_result) return pointer_result;
+    int scale_result = scale_tests();
+    if (scale_result) return scale_result;
     int spot_result = spotlight_tests();
     if (spot_result) return spot_result;
     RECT boxes[] = {{5, 8, 40, 41}, {48, 8, 83, 41}, {91, 8, 126, 41}};

@@ -34,6 +34,7 @@
 #define T_LAST                       T_LENS /* the tools are T_RECT .. T_LAST */
 #define T_COUNT                      12
 #define LENS_Z0                      2     /* the magnifier's factor at size 0 */
+#define DR_TEXT                      7
 #define DR_NONE                      0
 #define DR_MOVE                      1
 #define DR_RESIZE                    2
@@ -67,6 +68,11 @@
 #define B_SHAPE_FIRST                16    /* rectangle, ellipse, spotlight */
 #define B_ARROW_MENU                 19
 #define PB_FONT                      256
+#define B_TEXT_SIZE                  58
+#define B_BOLD                       59
+#define B_ITALIC                     60
+#define B_UNDERLINE                  61
+#define B_STRIKE                     62
 #define B_FONT                       39
 #define PB_SIZES                     1
 #define PB_COLORS                    2

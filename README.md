@@ -7,7 +7,7 @@
 **snipz 闪截** · Windows 10 / 11 x64<br>
 截图标注、贴图、滚动长截图与本地 OCR
 
-<a href="https://github.com/xiaowenxiao/snipz/releases/download/v26.1231.39460/snipz_26.1231.39460_win_setup_amd64.exe"><img src="pics/setup.svg" width="208" alt="下载安装版 · 441 KiB"></a> <a href="https://github.com/xiaowenxiao/snipz/releases/download/v26.1231.39460/snipz_26.1231.39460_portable_x64.exe"><img src="pics/portable.svg" width="208" alt="下载便携版 · 357.5 KiB"></a>
+<a href="https://github.com/xiaowenxiao/snipz/releases/download/v26.1231.43080/snipz_26.1231.43080_win_setup_amd64.exe"><img src="pics/setup.svg" width="208" alt="下载安装版 · 458.5 KiB"></a> <a href="https://github.com/xiaowenxiao/snipz/releases/download/v26.1231.43080/snipz_26.1231.43080_portable_x64.exe"><img src="pics/portable.svg" width="208" alt="下载便携版 · 375 KiB"></a>
 
 [最新版](https://github.com/xiaowenxiao/snipz/releases/latest) · [使用指南](docs/README.zh-CN.md) · [English](docs/README.en.md) · [反馈](https://github.com/xiaowenxiao/snipz/issues) · [MIT](LICENSE)
 
@@ -30,7 +30,7 @@
 - **提取文字和表格**　框选后或选中贴图时，按 <kbd>Shift</kbd> + <kbd>C</kbd> 查看识别结果，按 <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd> 直接复制文字。表格可复制到电子表格或转成 Markdown。
 - **保存图片**　按 <kbd>Ctrl</kbd> + <kbd>S</kbd> 另存。复制或保存失败时，选区仍在，可以重试。
 
-**需要改标注时**，单击即可移动或调整大小，双击文字继续编辑，单击文字框内任意位置移动光标。点击属性栏的 **A⌄** 调整字体、字号、粗细和斜体，用色板更改文字颜色。按住 <kbd>Ctrl</kbd> 还能在已有标注上叠加新标注。[查看全部快捷键 →](docs/README.zh-CN.md#默认快捷键)
+**需要改标注时**，单击选中文字框，用滚轮或拖动右下角手柄等比例缩放，保留各段字号差异。双击进入编辑，拖选文字即可单独修改字体、字号、颜色和字形。要统一字号，先按 <kbd>Ctrl</kbd> + <kbd>A</kbd> 全选文字，再选择字号。按住 <kbd>Ctrl</kbd> 还能在已有标注上叠加新标注。[查看全部快捷键 →](docs/README.zh-CN.md#默认快捷键)
 
 ## 同一块区域，三种遮盖效果
 
@@ -47,7 +47,7 @@
 
 | 便携版 | 安装包 | 空闲专用工作集（旧版实测） |
 | :---: | :---: | :---: |
-| **357.5 KiB** | **441 KiB** | **约 18.8 MiB** |
+| **375 KiB** | **458.5 KiB** | **约 18.8 MiB** |
 
 - **原生实现**　C 和 x86-64 汇编直接调用 Windows 接口。截图、标注、贴图无需安装 OCR 模型。
 - **快速捕获**　后台线程提前初始化图形设备。支持 DXGI 时在 GPU 上合成画面，无法捕获的屏幕可回退到 GDI。
@@ -67,7 +67,7 @@
 - **日常使用选安装版**，包含命令行工具、开机启动选项和 OCR 模块管理。
 - **临时使用选便携版**，下载 EXE 即可运行。
 
-首页按钮对应 [v26.1231.39460](https://github.com/xiaowenxiao/snipz/releases/tag/v26.1231.39460)。两种版本均不含模型，当前 EXE 未做 Windows 数字签名。可从同一发布页下载 `SHA256SUMS.txt` 核对文件。
+首页按钮对应 [v26.1231.43080](https://github.com/xiaowenxiao/snipz/releases/tag/v26.1231.43080)。两种版本均不含模型，当前 EXE 未做 Windows 数字签名。可从同一发布页下载 `SHA256SUMS.txt` 核对文件。
 
 <details>
 <summary><b>怎么安装 OCR？截图会上传吗？</b></summary>

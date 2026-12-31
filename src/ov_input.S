@@ -208,7 +208,12 @@ FUNC on_mouse_move
         mov eax, dword ptr [rip + O + OV_DRAG]
         test eax, eax
         jz .Lmm_hover
-        cmp eax, DR_DRAW
+        cmp eax, DR_TEXT
+        jne 1f
+        mov rcx, rbx
+        call text_drag
+        jmp .Lmm_refresh
+1:      cmp eax, DR_DRAW
         je .Lmm_draw
         cmp eax, DR_MOVE
         je .Lmm_move
@@ -436,8 +441,10 @@ FUNC on_lbutton_down
         mov rcx, rbx
         call text_click
         test eax, eax
-        jnz .Lld_refresh
-        mov ecx, 1                      /* only outside clicks finish typing */
+        jz 1f
+        mov dword ptr [rip + O + OV_DRAG], DR_TEXT
+        jmp .Lld_refresh
+1:      mov ecx, 1                      /* only outside clicks finish typing */
         call text_end
         cmp dword ptr [rip + O + OV_TOOL], T_TEXT
         jne .Lld_refresh
@@ -574,6 +581,13 @@ FUNC on_lbutton_up
         ret
 .Llu_edit:
         mov eax, dword ptr [rip + O + OV_DRAG]
+        cmp eax, DR_TEXT
+        jne 1f
+        mov rcx, rbx
+        call text_drag
+        mov dword ptr [rip + O + OV_DRAG], DR_NONE
+        jmp .Llu_refresh
+1:
         cmp eax, DR_DRAW
         je .Llu_draw
         cmp eax, DR_BUTTON
@@ -850,46 +864,16 @@ FUNC on_wheel
         cmp dword ptr [rip + O + OV_DRAG], DR_NONE
         jne .Lwh_ret
         cmp byte ptr [rip + O + OV_TE_ON], 0
-        je .Lwh_pick
-        mov ecx, T_TEXT                 /* the text being typed: from the size nearest its own */
-        xor edx, edx
-        call tool_px
-        sub eax, dword ptr [rip + O + OV_TE_PX]
-        ABS32 esi, eax                  /* best distance */
-        xor edi, edi                    /* its index */
-        mov ecx, T_TEXT
-        mov edx, 1
-        call tool_px
-        sub eax, dword ptr [rip + O + OV_TE_PX]
-        ABS32 ecx, eax
-        cmp ecx, esi
-        jge 1f
-        mov esi, ecx
-        mov edi, 1
-1:      mov ecx, T_TEXT
-        mov edx, 2
-        call tool_px
-        sub eax, dword ptr [rip + O + OV_TE_PX]
-        ABS32 ecx, eax
-        cmp ecx, esi
-        jge 1f
-        mov edi, 2
-1:      add edi, ebx
-        mov eax, 2
-        CLAMP0 edx, edi, eax, ecx
-        mov dword ptr [rip + O + OV_SIZE_IDX], edx
-        mov ecx, T_TEXT
-        call tool_px
-        mov dword ptr [rip + O + OV_DEFAULT_TEXT_PX], 0
-        mov dword ptr [rip + O + OV_TE_PX], eax
-        API DestroyCaret
-        call text_caret_create
-        inc dword ptr [rip + O + OV_ACT_VER]
-        jmp .Lwh_refresh
-.Lwh_pick:
+        jne .Lwh_text
         call prop_tool
         mov esi, eax
-        cmp eax, T_MOSAIC
+        cmp eax, T_TEXT
+        jne 1f
+.Lwh_text:
+        mov ecx, ebx
+        call text_wheel
+        jmp .Lwh_refresh
+1:      cmp eax, T_MOSAIC
         jne 2f
         call prop_privacy_mode
         cmp eax, 2
@@ -1134,15 +1118,12 @@ FUNC on_key
 1:      cmp ebx, W_VK_BACK              /* handled once by WM_CHAR */
         je .Lky_ret
         mov ecx, ebx
-        call text_navigation
+        mov edx, edi
+        mov r8d, r12d
+        call text_key
         test eax, eax
         jnz .Lky_refresh
-        test edi, edi
-        jz .Lky_ret
-        cmp ebx, K_V
-        jne .Lky_ret
-        call text_paste
-        jmp .Lky_refresh
+        jmp .Lky_ret
 .Lky_keys:
         mov ecx, ebx
         mov rdx, rsi
@@ -1376,6 +1357,11 @@ FUNC on_char
         jae .Lch_insert
         cmp ecx, 0x09
         jne .Lch_refresh
+        mov ecx, W_VK_CONTROL
+        API GetKeyState
+        test ax, ax
+        js .Lch_ret
+        mov ecx, 9
 .Lch_insert:
         mov word ptr [rsp + 32], cx
         lea rcx, [rsp + 32]
@@ -1389,7 +1375,9 @@ FUNC on_char
         jmp .Lch_refresh
 .Lch_back:
         mov ecx, W_VK_BACK
-        call text_navigation
+        xor edx, edx
+        xor r8d, r8d
+        call text_key
         jmp .Lch_refresh
 .Lch_end:
         mov ecx, 1
@@ -1515,8 +1503,18 @@ FUNC ov_proc
 .Lp_setcursor:
         cmp r9w, W_HTCLIENT
         jne .Lp_def
-        mov rcx, qword ptr [rip + O + OV_CUR]
-        call cursor_for
+        /* WM_SETCURSOR precedes WM_MOUSEMOVE. Query the current point. */
+        lea rcx, [rsp + PR_R]
+        API GetCursorPos
+        test eax, eax
+        jz 1f
+        mov rcx, qword ptr [rip + O + OV_HWND]
+        lea rdx, [rsp + PR_R]
+        API ScreenToClient
+        mov rcx, qword ptr [rsp + PR_R]
+        jmp 2f
+1:      mov rcx, qword ptr [rip + O + OV_CUR]
+2:      call cursor_for
         mov rcx, rax
         API SetCursor
         mov eax, 1

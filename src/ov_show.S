@@ -563,6 +563,8 @@ FUNC ov_cancel
 .Lca_nopanel:
         cmp byte ptr OV(OV_TE_ON), 0
         je .Lca_timer
+        call rich_clear
+        call rich_release
         mov byte ptr OV(OV_TE_ON), 0
         API DestroyCaret
         mov rcx, qword ptr OV(OV_HWND)  /* composition mode blinks the caret it draws */
@@ -1691,9 +1693,18 @@ FUNC cursor_for
         je .Lcf_cross
         cmp eax, DR_BUTTON
         je .Lcf_arrow
+        cmp eax, DR_TEXT
+        je .Lcf_ibeam
         call tb_hit                     /* rcx = p */
         test eax, eax
         jnz .Lcf_arrow
+        cmp byte ptr OV(OV_TE_ON), 0
+        je 1f
+        mov rcx, rbx
+        call rich_hit
+        test eax, eax
+        jnz .Lcf_ibeam
+1:
         mov rcx, rbx
         call pick_grab_at
         test eax, eax
@@ -1726,6 +1737,9 @@ FUNC cursor_for
         jl .Lcf_arrow
         cmp ebx, dword ptr OV(OV_SEL + RC_B)
         jge .Lcf_arrow
+        jmp .Lcf_ret
+.Lcf_ibeam:
+        mov rax, qword ptr OV(OV_C_IBEAM)
         jmp .Lcf_ret
 .Lcf_move:
         mov rax, qword ptr OV(OV_C_MOVE)
@@ -2131,6 +2145,14 @@ FUNC grab_update
         movq qword ptr [r8 + r11*8], xmm0
         jmp .Lgu_done
 .Lgu_handle:
+        cmp dword ptr [rbx + AN_TOOL], T_TEXT
+        jne 1f
+        mov r8d, ecx
+        mov edx, eax
+        mov rcx, rbx
+        call text_resize
+        jmp .Lgu_done
+1:
         mov edx, dword ptr OV(OV_GRAB)
         cmp edx, END_BEND
         je .Lgu_bend
@@ -2368,11 +2390,11 @@ FUNC on_button
         mov eax, T_SPOT
         jmp .Lob_geometry_apply
 1:
-        cmp ebx, B_FONT
-        jne 8f
-        call choose_text_font
-        jmp .Lob_refresh
-8:      cmp ebx, B_SPOT_OPTIONS
+        mov ecx, ebx
+        call text_button
+        test eax, eax
+        jnz .Lob_refresh
+        cmp ebx, B_SPOT_OPTIONS
         je .Lob_spot_options
         lea ecx, [rbx - B_PRIVACY_FIRST]
         cmp ecx, 2
@@ -2385,33 +2407,6 @@ FUNC on_button
         jne 1f
         mov ebx, dword ptr OV(OV_GEOMETRY_TOOL)
 1:
-        cmp byte ptr OV(OV_TE_ON), 0
-        je .Lob_normal
-        lea eax, [rbx - B_SIZE]
-        cmp eax, B_COLOR + 8 - B_SIZE
-        jae .Lob_normal
-        cmp eax, 3                      /* restyle the text being typed */
-        jae .Lob_tecolor
-        mov dword ptr OV(OV_SIZE_IDX), eax
-        mov ecx, T_TEXT
-        mov edx, eax
-        call tool_px
-        mov dword ptr OV(OV_DEFAULT_TEXT_PX), 0
-        mov dword ptr OV(OV_TE_PX), eax
-        API DestroyCaret
-        call text_caret_create
-        jmp .Lob_teshown
-.Lob_tecolor:
-        lea eax, [rbx - B_COLOR]
-        mov dword ptr OV(OV_COLOR_IDX), eax
-        movsxd rax, eax
-        lea rcx, [rip + kColors]
-        mov eax, dword ptr [rcx + rax*4]
-        mov dword ptr OV(OV_TE_COLOR), eax
-.Lob_teshown:
-        inc dword ptr OV(OV_ACT_VER)
-        jmp .Lob_refresh
-.Lob_normal:
         mov ecx, 1
         call text_end
         lea eax, [rbx - T_RECT]

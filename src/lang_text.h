@@ -915,6 +915,13 @@ X(PRIVACY_BLUR, "模糊", "模糊", "Blur", "ぼかし", "흐림", "Flou", "Weic
 X(PRIVACY_ERASE,
   "智能擦除", "智慧擦除", "Smart erase", "スマート消去", "스마트 지우기", "Effacement intelligent",
   "Intelligentes Entfernen", "Borrado inteligente")
+X(TEXT_MIXED, "混合", "混合", "Mix", "混在", "혼합", "Mix", "Mix", "Mix")
+X(TEXT_CUSTOM, "自定义…", "自訂…", "Custom…", "カスタム…", "사용자 지정…", "Personnalisé…", "Eigene Größe…", "Personalizado…")
+X(TIP_TEXT_SIZE, "字号 (6–256 px)", "字級 (6–256 px)", "Size (6–256 px)", "サイズ (6–256 px)", "크기 (6–256 px)", "Taille (6–256 px)", "Größe (6–256 px)", "Tamaño (6–256 px)")
+X(TIP_BOLD, "加粗  Ctrl+B", "粗體  Ctrl+B", "Bold  Ctrl+B", "太字  Ctrl+B", "굵게  Ctrl+B", "Gras  Ctrl+B", "Fett  Ctrl+B", "Negrita  Ctrl+B")
+X(TIP_ITALIC, "斜体  Ctrl+I", "斜體  Ctrl+I", "Italic  Ctrl+I", "斜体  Ctrl+I", "기울임  Ctrl+I", "Italique  Ctrl+I", "Kursiv  Ctrl+I", "Cursiva  Ctrl+I")
+X(TIP_UNDERLINE, "下划线  Ctrl+U", "底線  Ctrl+U", "Underline  Ctrl+U", "下線  Ctrl+U", "밑줄  Ctrl+U", "Souligné  Ctrl+U", "Unterstrichen  Ctrl+U", "Subrayado  Ctrl+U")
+X(TIP_STRIKE, "删除线", "刪除線", "Strikethrough", "取り消し線", "취소선", "Barré", "Durchgestrichen", "Tachado")
 X(TIP_FONT, "字体与样式", "字型與樣式", "Font and style", "フォント", "글꼴", "Police et style", "Schriftart", "Fuente")
 X(TIP_TOOL1, "矩形  Ctrl+1", "矩形  Ctrl+1", "Rectangle  Ctrl+1", "四角形  Ctrl+1", "사각형  Ctrl+1",
   "Rectangle  Ctrl+1", "Rechteck  Ctrl+1", "Rectángulo  Ctrl+1")

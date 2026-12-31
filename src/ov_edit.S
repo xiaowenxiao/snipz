@@ -243,7 +243,7 @@
 /* text_box(rcx, te.buf, te.len, te.pos, te.px, rsp + c, rsp + lh) */
 .macro TEXTBOX_TE c, lh
         mov rdx, qword ptr OV(OV_TE_BUF)
-        mov r8d, dword ptr OV(OV_TE_CURSOR)
+        mov r8d, dword ptr OV(OV_TE_LEN)
         mov r9, qword ptr OV(OV_TE_POS)
         mov eax, dword ptr OV(OV_TE_PX)
         or eax, dword ptr OV(OV_TE_FONT)
@@ -252,7 +252,7 @@
         mov qword ptr [rsp + 40], rax
         lea rax, [rsp + \lh]
         mov qword ptr [rsp + 48], rax
-        call text_box
+        call rich_box
 .endm
 
 /* ---- the annotation list and its undo history ------------------------------------ */
@@ -1097,7 +1097,7 @@ FUNC ove_hit
         xor eax, eax
         mov qword ptr [rsp + 40], rax
         mov qword ptr [rsp + 48], rax
-        call text_box
+        call rich_box
         mov r8d, dword ptr [rsp + 56 + RC_L]
         mov r9d, dword ptr [rsp + 56 + RC_T]
         mov r10d, dword ptr [rsp + 56 + RC_R]
@@ -1338,6 +1338,9 @@ FUNC pick_grab_at
         ALLOC 136
         ENDPROLOG
         mov rbx, rcx
+        call text_handle_hit
+        test eax, eax
+        jnz .Lpg_ret
         lea rcx, [rsp + 32]
         lea rdx, [rsp + 96]
         call pick_handles
@@ -1635,6 +1638,8 @@ FUNC text_begin
         ALLOC 88
         ENDPROLOG
         mov rbx, rcx
+        xor ecx, ecx
+        call rich_begin
         mov byte ptr OV(OV_TE_ON), 1
         xor eax, eax
         mov dword ptr OV(OV_TE_EDIT1), eax
@@ -1710,8 +1715,12 @@ FUNC text_edit
         jne .Lte_ret
         mov edi, dword ptr [rsi + AN_NTEXT]
         inc edi
-        cmp edi, TEXT_MAX
+        cmp edi, TEXT_MAX + 1
         jg .Lte_ret
+        mov ecx, edi
+        call rich_reserve
+        test eax, eax
+        jz .Lte_ret
         cmp edi, dword ptr OV(OV_TE_CAP)
         jle .Lte_fits
         mov rcx, qword ptr OV(OV_TE_BUF)
@@ -1745,6 +1754,8 @@ FUNC text_edit
         mov rdi, qword ptr OV(OV_TE_BUF)
         add rcx, rcx
         rep movsb
+        mov rcx, qword ptr [rax + AN_TEXT]
+        call rich_begin
         mov rcx, qword ptr OV(OV_HWND)
         mov rdx, qword ptr OV(OV_HIMC)
         API ImmAssociateContext
@@ -1769,6 +1780,7 @@ FUNC text_end
         cmp byte ptr OV(OV_TE_ON), 0
         je .Ltn_ret
         movzx r12d, cl                  /* keep */
+        call rich_finish
         mov byte ptr OV(OV_TE_ON), 0
         API DestroyCaret
         mov rcx, qword ptr OV(OV_HWND)
@@ -1814,33 +1826,12 @@ FUNC text_end
         call pick_delete
         jmp .Ltn_unpick
 .Ltn_changed:
-        mov eax, dword ptr OV(OV_TE_FONT)
-        cmp dword ptr [rdi + AN_FONT], eax
-        jne .Ltn_store
-        mov eax, dword ptr OV(OV_TE_LEN)
-        cmp dword ptr [rdi + AN_NTEXT], eax
-        jne .Ltn_store
-        mov ecx, dword ptr OV(OV_TE_PX)
-        cmp dword ptr [rdi + AN_SIZE], ecx
-        jne .Ltn_store
-        mov ecx, dword ptr OV(OV_TE_COLOR)
-        cmp dword ptr [rdi + AN_COLOR], ecx
-        jne .Ltn_store
         mov rcx, qword ptr [rdi + AN_TEXT]
-        mov rdx, qword ptr OV(OV_TE_BUF)
-        xor r8d, r8d                    /* len > 0: not blank */
-.Ltn_cmp:
-        movzx r9d, word ptr [rcx + r8*2]
-        cmp r9w, word ptr [rdx + r8*2]
-        jne .Ltn_store
-        inc r8
-        cmp r8, rax
-        jb .Ltn_cmp
-        jmp .Ltn_unpick                 /* unchanged: no step */
-.Ltn_store:
-        mov rcx, qword ptr OV(OV_TE_BUF)
-        mov edx, dword ptr OV(OV_TE_LEN)
-        call wcs_dup
+        mov edx, dword ptr [rdi + AN_NTEXT]
+        call rich_unchanged
+        test eax, eax
+        jnz .Ltn_unpick
+        call rich_save
         mov rsi, rax
         test rax, rax
         jz .Ltn_unpick
@@ -1885,9 +1876,7 @@ FUNC text_end
         mov dword ptr [rdi + AN_COLOR], eax
         mov eax, dword ptr OV(OV_TE_PX)
         mov dword ptr [rdi + AN_SIZE], eax
-        mov rcx, qword ptr OV(OV_TE_BUF)
-        mov edx, dword ptr OV(OV_TE_LEN)
-        call wcs_dup
+        call rich_save
         mov qword ptr [rdi + AN_TEXT], rax
         mov ecx, dword ptr OV(OV_TE_LEN)
         mov dword ptr [rdi + AN_NTEXT], ecx
@@ -1907,6 +1896,7 @@ FUNC text_end
 .Ltn_newfail:
         AFREE rdi
 .Ltn_done:
+        call rich_release
         mov dword ptr OV(OV_TE_LEN), 0
         inc dword ptr OV(OV_ACT_VER)
 .Ltn_ret:
